@@ -28,6 +28,26 @@ const PORT = 3000;
 app.use(cors());
 app.use(express.json());
 
+app.get('/api/investments', (req, res) => {
+    const query = 'SELECT namee AS name, quantity, buy_price FROM assets'; // Fetch asset name, quantity, and buy price
+    connection.query(query, (err, results) => {
+        if (err) {
+            console.error('Error fetching investments data:', err.message);
+            res.status(500).json({ error: 'Failed to fetch investments data' });
+            return;
+        }
+
+        // Calculate investment amounts for each asset
+        const investments = results.map(asset => ({
+            name: asset.name,
+            investment: asset.quantity * asset.buy_price // Total investment = quantity * buy price
+        }));
+        //console.log('Investments Data:', investments); // Log the investments data
+         // Respond with the investments data
+        res.json(investments); // Send investments data as JSON
+    });
+});
+
 app.get('/api/holdings', (req, res) => {
     const query = 'SELECT * FROM assets'; // Fetch all holdings from the assets table
     connection.query(query, (err, results) => {
@@ -40,13 +60,44 @@ app.get('/api/holdings', (req, res) => {
     });
 });
 
+// In your backend server file
+app.get('/api/tradedata', (req, res) => {
+    connection.query('SELECT * FROM trades', (err, results) => {
+        if (err) {
+            console.error('Error fetching trades:', err.message);
+            res.status(500).send('Error fetching trades');
+        } else {
+            res.json(results);
+        }
+    });
+});
+
+
+app.get('/api/portfolio/performance', (req, res) => {
+    const query = `
+        SELECT date, portfolio_value 
+        FROM portfolio_performance 
+        ORDER BY date ASC
+    `;
+    connection.query(query, (err, results) => {
+        if (err) {
+            console.error('Error fetching portfolio performance:', err.message);
+            res.status(500).json({ error: 'Failed to fetch portfolio performance' });
+            return;
+        }
+        //console.log('Portfolio Performance Data:', results); // Log the portfolio performance data
+         // Respond with the portfolio performance data
+        res.json(results); // Send historical performance data as JSON
+    });
+});
+
 app.get('/api/finance/:symbol', async (req, res) => {
     const { symbol } = req.params;
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}`;
 
     try {
         const response = await axios.get(url);
-        console.log(`Fetched data for ${symbol}:`, response.data);
+        //console.log(`Fetched data for ${symbol}:`, response.data);
         res.json(response.data);
     } catch (error) {
         console.error(`Error fetching data for ${symbol}:`, error.message);
@@ -66,6 +117,21 @@ app.post('/api/addasset', (req, res) => {
         }
 
         res.json({ symbol, name, quantity, buyPrice, buyDate });
+    });
+});
+
+app.post('/api/addtrade', (req, res) => {
+    const { symbol, name, quantity, price, total, tradeType, date } = req.body;
+    console.log('Received trade data:', { symbol, name, quantity, price, total, tradeType, date });
+    const query = 'INSERT INTO trades (symbol, name, qty, price,total, type, datetime) VALUES (?, ?, ?, ?, ?, ?, ?)';
+    connection.query(query, [symbol,name, quantity, price, total, tradeType, date], (err, results) => {
+        if (err) {
+            console.error('Error adding stock:', err.message);
+            res.status(500).send('Internal Server Error');
+            return;
+        }
+
+        res.json({ symbol, name, quantity, price, total, tradeType, date });
     });
 });
 
